@@ -1,6 +1,6 @@
-TerraEnergy data build — 2026-10-07
+TerraEnergy data build — 2026-10-21
 Loading sources
-  EI 2026: 79 countries; EIA updated 2026-09-03T20:46:44-04:00
+  EI 2026: 79 countries; EIA updated 2026-10-02T17:12:47-04:00
 Geometry
   wrote world-50m.json            738.8 KB
   wrote world-110m.json           105.3 KB
@@ -41,6 +41,6 @@ Writing outputs
   wrote latest.json               188.8 KB
   wrote history.json             1031.0 KB
   wrote flows.json                818.5 KB
-  wrote chokepoints.json          221.8 KB
-  wrote context.json               28.5 KB
+  wrote chokepoints.json          223.8 KB
+  wrote context.json               28.6 KB
   wrote meta.json                   5.1 KB
