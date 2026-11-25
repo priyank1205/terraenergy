@@ -1,18 +1,18 @@
-TerraEnergy data build — 2026-10-28
+TerraEnergy data build — 2026-11-25
 Loading sources
-  EI 2026: 79 countries; EIA updated 2026-10-02T17:12:47-04:00
+  EI 2026: 79 countries; EIA updated 2026-11-09T19:39:36-05:00
 Geometry
   wrote world-50m.json            738.8 KB
   wrote world-110m.json           105.3 KB
 Balances
 Trade
-  Comtrade records: 10414
+  Comtrade records: 10416
     dropped implausible mirror row SAU→TWN crude 5,138.5 (bound 1,302.7)
     dropped implausible mirror row IND→NPL coal 1.6 (bound 1.6)
     dropped implausible mirror row THA→LAO products 38.4 (bound 30.1)
   crude declared from non-producing economies, left off the map (145.4 kb/d):
-    TGO→CHN 50.4, BEL→NLD 17.9, NIC→SEN 10.6, PAN→IND 5.8, LBR→FRA 5.6, URY→IND 5.5, URY→ESP 5.5, TGO→IND 5.4, CAF→IND 4.3, MAR→GHA 4.1, SGP→QAT 3.6, CHE→IND 3.5, SGP→USA 3.0, SGP→IND 2.8, BEL→ZAF 2.4, SWE→QAT 2.1, LBR→ITA 1.6, MOZ→CHN 1.2, MOZ→KOR 1.2 and 98 below 1.0 kb/d
-  flows: 3047 {'crude': 639, 'products': 1287, 'coal': 376, 'pipeline_gas': 60, 'lng': 348, 'rare_earths': 337}
+    TGO→CHN 50.4, BEL→NLD 17.9, NIC→SEN 10.6, PAN→IND 5.8, LBR→FRA 5.6, URY→IND 5.5, URY→ESP 5.5, TGO→IND 5.4, CAF→IND 4.3, MAR→GHA 4.1, SGP→QAT 3.6, CHE→IND 3.5, SGP→USA 3.0, SGP→IND 2.8, BEL→ZAF 2.4, SWE→QAT 2.1, LBR→ITA 1.6, MOZ→CHN 1.2, MOZ→KOR 1.2 and 100 below 1.0 kb/d
+  flows: 3046 {'crude': 639, 'products': 1286, 'coal': 376, 'pipeline_gas': 60, 'lng': 348, 'rare_earths': 337}
 Validation: crude imports 2025, Comtrade-derived vs EI (kb/d)
   CHN: flows   11,437   EI   11,671   ratio 0.98
   IND: flows    5,204   EI    5,267   ratio 0.99
@@ -33,14 +33,14 @@ Validation: routed 2025 flows through chokepoints vs EIA 1H25 (mb/d, Bcf/d)
   gibraltar       oil   6.3 (EIA None)   LNG  6.3 (EIA None)   coal     58 Mt
   taiwan_strait   oil   6.5 (EIA None)   LNG  6.7 (EIA None)   coal     14 Mt
   hormuz_oil_share: YEM 75%, JPN 68%, PAK 67%, KEN 59%, KOR 58%, UGA 51%, TZA 51%, MUS 46%, ISR 45%, CHN 42%, TWN 42%, IND 42%, ZMB 41%, MOZ 41%
-  hormuz_oil_cons_share: KOR 71%, PAK 68%, MUS 67%, GRC 63%, UGA 60%, JPN 59%, SGP 55%, KEN 55%, LTU 52%, ZMB 48%, TWN 45%, TZA 44%, IND 41%, ZAF 41%
+  hormuz_oil_cons_share: KOR 71%, PAK 68%, GRC 63%, JPN 59%, SGP 55%, LTU 52%, KEN 51%, UGA 51%, MUS 46%, TWN 45%, ZMB 44%, IND 41%, ZAF 41%, TZA 39%
   hormuz_lng_share: PAK 99%, HKG 83%, IND 59%, SGP 43%, TWN 35%, ITA 33%, CHN 30%, KWT 30%, THA 21%, BEL 17%, KOR 16%, PHL 10%, JOR 9%, SWE 9%
 Writing outputs
-  original customs declarations: 13155
+  original customs declarations: 13399
   wrote countries.json             31.1 KB
-  wrote latest.json               188.8 KB
-  wrote history.json             1031.0 KB
-  wrote flows.json                818.5 KB
-  wrote chokepoints.json          224.8 KB
-  wrote context.json               28.6 KB
+  wrote latest.json               188.7 KB
+  wrote history.json             1030.8 KB
+  wrote flows.json                818.3 KB
+  wrote chokepoints.json          229.0 KB
+  wrote context.json               28.8 KB
   wrote meta.json                   5.1 KB
