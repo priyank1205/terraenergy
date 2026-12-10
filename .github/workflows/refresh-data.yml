@@ -74,5 +74,6 @@ jobs:
 
   deploy:
     needs: refresh
-    if: needs.refresh.outputs.changed == 'true'
+    # A previous deploy may have failed after committing data. Republish after every successful refresh,
+    # even when there is nothing new to commit. A failed refresh still skips deployment.
     uses: ./.github/workflows/deploy.yml

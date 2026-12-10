@@ -65,6 +65,20 @@ class Routing(unittest.TestCase):
         _, path = S.shortest_path(a, b, profile)
         return S.path_chokepoints(path)
 
+    def test_seychelles_products_route_to_uae_and_back(self):
+        from pipeline.build import Router
+        router = Router({}, {}, {})
+        for exp, imp in (("SYC", "ARE"), ("ARE", "SYC")):
+            route = router.route(exp, imp, "products")
+            self.assertEqual(route["mode"], "sea")
+            self.assertIn(router.node_ids["PORT_VICTORIA_OFF"], route["path"])
+            self.assertTrue(1400 < route["nm"] < 2400, route)
+
+    def test_unknown_country_still_fails_closed(self):
+        from pipeline.build import Router, RouteError
+        with self.assertRaisesRegex(RouteError, "no port or gateway for XXX"):
+            Router({}, {}, {}).route("XXX", "ARE", "products")
+
     def test_gulf_to_china_via_hormuz_and_malacca(self):
         cps = self.cps("PG_RAS_TANURA", "NINGBO")
         self.assertIn("hormuz", cps)
@@ -202,25 +216,91 @@ class RollingRefresh(unittest.TestCase):
             self.assertEqual(F.save_response(new, {"data": []}), [])
             self.assertTrue(new.exists())  # a genuinely empty first answer is still cached
 
-    def test_calls_stop_at_the_budget_or_the_api_quota(self):
+    @staticmethod
+    def response(status, retry_after=None):
         import requests
+        r = requests.Response()
+        r.status_code = status
+        r.reason = "Quota Exceeded" if status == 403 else "test"
+        r.url = "https://comtradeapi.un.org/test"
+        r._content = b'{"data": []}'
+        if retry_after is not None:
+            r.headers["Retry-After"] = str(retry_after)
+        return r
+
+    def test_calls_stop_at_the_budget_or_the_api_quota(self):
         from unittest import mock
         F = self.F
         F.COMTRADE_LIMITS.update(calls_left=2)
-        with mock.patch.object(F, "get_json", return_value={"data": []}) as get:
-            F.comtrade_get({})
-            F.comtrade_get({})
+        with mock.patch.object(F.time, "sleep"), mock.patch.object(
+                F.requests, "get", side_effect=[self.response(429), self.response(200)]) as get:
+            self.assertEqual(F.comtrade_get({})["data"], [])
             with self.assertRaises(F.QuotaReached):
                 F.comtrade_get({})
             self.assertEqual(get.call_count, 2)
-        F.COMTRADE_LIMITS.update(calls_left=None)
-        for refusal in ("HTTP 429", "403 Client Error: Out of call volume quota"):
-            with mock.patch.object(F, "get_json", side_effect=requests.HTTPError(refusal)):
-                with self.assertRaises(F.QuotaReached):
-                    F.comtrade_get({})
-        with mock.patch.object(F, "get_json", side_effect=requests.HTTPError("HTTP 500")):
-            with self.assertRaises(requests.HTTPError):
+            self.assertEqual(F.COMTRADE_LIMITS["calls_left"], 0)
+        F.COMTRADE_LIMITS.update(calls_left=10)
+        with mock.patch.object(F.time, "sleep"), mock.patch.object(
+                F.requests, "get", return_value=self.response(403)) as get:
+            with self.assertRaises(F.QuotaReached):
                 F.comtrade_get({})
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual(F.COMTRADE_LIMITS["calls_left"], 9)
+
+    def test_retry_after_and_exhausted_throttling(self):
+        from unittest import mock
+        F = self.F
+        F.COMTRADE_LIMITS.update(calls_left=10)
+        with mock.patch.object(F.time, "sleep") as sleep, mock.patch.object(
+                F.requests, "get", side_effect=[self.response(429, 12), self.response(200)]) as get:
+            F.comtrade_get({})
+            sleep.assert_any_call(12.0)
+            self.assertEqual(get.call_count, 2)
+        with mock.patch.object(F.time, "sleep"), mock.patch.object(
+                F.requests, "get", return_value=self.response(429, 120)) as get:
+            with self.assertRaises(F.QuotaReached):
+                F.comtrade_get({})
+            self.assertEqual(get.call_count, 1)
+        with mock.patch.object(F.time, "sleep"), mock.patch.object(
+                F.requests, "get", return_value=self.response(429)) as get:
+            with self.assertRaises(F.QuotaReached):
+                F.get_json(F.COMTRADE_URL, {}, retries=2)
+            self.assertEqual(get.call_count, 2)
+
+    def test_other_http_errors_are_not_treated_as_quota(self):
+        import requests
+        from unittest import mock
+        F = self.F
+        F.COMTRADE_LIMITS.update(calls_left=None)
+        with mock.patch.object(F.time, "sleep"), mock.patch.object(
+                F.requests, "get", return_value=self.response(500)) as get:
+            with self.assertRaises(requests.HTTPError):
+                F.get_json(F.COMTRADE_URL, {}, retries=2)
+            self.assertEqual(get.call_count, 2)
+
+    def test_cli_uses_canonical_module(self):
+        import runpy
+        from unittest import mock
+        F = self.F
+        with mock.patch.object(F, "main", return_value=0) as main:
+            with self.assertRaises(SystemExit) as exit_code:
+                runpy.run_path(str(F.__file__), run_name="__main__")
+            self.assertEqual(exit_code.exception.code, 0)
+            main.assert_called_once_with()
+
+    def test_malformed_portwatch_response_preserves_cache(self):
+        import tempfile
+        from unittest import mock
+        F = self.F
+        for invalid in ({}, {"features": [], "exceededTransferLimit": True}):
+            with tempfile.TemporaryDirectory() as tmp:
+                dest = Path(tmp) / "portwatch_chokepoints_daily.json"
+                dest.write_text('[{"old": true}]')
+                with mock.patch.object(F, "CACHE", Path(tmp)), mock.patch.object(
+                        F, "get_json", return_value=invalid):
+                    with self.assertRaises(ValueError):
+                        F.fetch_portwatch(refresh=True)
+                self.assertEqual(dest.read_text(), '[{"old": true}]')
 
 
 class RefreshGuard(unittest.TestCase):
