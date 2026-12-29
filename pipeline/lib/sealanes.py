@@ -241,6 +241,9 @@ NODES: dict[str, tuple[float, float]] = {
     "DURRES_OFF": (19.2, 41.3), "VENTSPILS": (21.1, 57.5), "BARBADOS": (-59.8, 12.9),
     "ST_VINCENT_PASSAGE": (-61.1, 13.55), "PARAMARIBO_OFF": (-55.2, 6.3), "SUVA": (178.4, -18.4),
     "MAJURO": (171.2, 7.3), "KUANTAN": (103.6, 3.9),
+    # Modelled offshore approach to Port Victoria, not a berth or observed vessel track.
+    # Append nodes so existing numeric route-node IDs remain stable.
+    "PORT_VICTORIA_OFF": (55.65, -4.5),
 }
 
 # Chokepoint tags: node or canal edge -> chokepoint id (matches data/chokepoints).
@@ -296,6 +299,7 @@ FREMANTLE-AUS_SW AUS_SW-AUS_S MELBOURNE-BASS_STRAIT SYDNEY-NEWCASTLE_AU BRISBANE
 QLD_OFF-GLADSTONE QLD_OFF-HAY_POINT QLD_OFF-CORAL_E CORAL_E-JOMARD SYDNEY-TASMAN
 NEWCASTLE_AU-TASMAN BRISBANE-NOUMEA NOUMEA-QLD_OFF AUS_SW-IO_SW3 IO_SE-IO_CE IO_SE-AUS_SW
 IO_CE-SIX_DEGREE IO_CE-IO_W IO_CE-IO_SW1 IO_W-SOCOTRA_E IO_W-SOMALIA_OFF IO_W-IO_SW1
+IO_W-PORT_VICTORIA_OFF PORT_VICTORIA_OFF-IO_SW1
 IO_SW1-IO_SW2 IO_SW2-IO_SW3 IO_SW2-MAURITIUS IO_SW2-TOAMASINA IO_SW3-AGULHAS IO_SW3-DURBAN
 SOCOTRA_E-GULF_ADEN SOMALIA_OFF-MOMBASA GULF_ADEN-ADEN ADEN-DJIBOUTI ADEN-BAB_EL_MANDEB
 DAR-MOZ_CHANNEL_N MOZ_CHANNEL_N-CABO_DELGADO MOZ_CHANNEL_N-MOZ_CHANNEL_C MOZ_CHANNEL_C-BEIRA
@@ -606,6 +610,9 @@ EXPORT_TERMINALS: dict[str, list[dict]] = {
     "SOM": [{"node": "GULF_ADEN", "label": "Berbera"}],
     "MDG": [{"node": "TOAMASINA", "label": "Toamasina"}],
     "MUS": [{"node": "MAURITIUS", "label": "Port Louis"}],
+    # SEYPEC documents loading, discharge and bunkering at Port Victoria.
+    # https://seypec.com/index.php/services/bunkering
+    "SYC": [{"node": "PORT_VICTORIA_OFF", "label": "Port Victoria (modelled approach)"}],
     "NAM": [{"node": "WALVIS", "label": "Walvis Bay"}],
     "TGO": [{"node": "TEMA", "label": "Lomé"}],
     "BEN": [{"node": "LAGOS", "label": "Cotonou"}],

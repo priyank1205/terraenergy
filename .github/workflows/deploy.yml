@@ -20,11 +20,16 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      tested_sha: ${{ steps.revision.outputs.sha }}
     steps:
       # The branch tip, not the triggering commit: after a refresh that is the new data commit.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
+      - name: Record tested revision
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -34,16 +39,14 @@ jobs:
       - run: pip install requests openpyxl
       - run: npm test
 
-  deploy:
+  package:
     needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ needs.test.outputs.tested_sha }}
       - name: Assemble the site (the app shell, its code and the built data; no pipeline or raw sources)
         run: |
           mkdir -p _site/public
@@ -53,5 +56,16 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Artifact listing can lag a successful upload (actions/deploy-pages#451).
+      # Separate the jobs and allow metadata visibility before one deployment attempt.
+      - name: Allow Pages artifact metadata to become visible
+        run: sleep 60
       - id: deployment
         uses: actions/deploy-pages@v5

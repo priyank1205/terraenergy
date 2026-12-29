@@ -25,10 +25,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import requests
@@ -117,13 +117,52 @@ def fetch_static(refresh: bool = False) -> None:
         log(f"  got  {spec['name']} ({dest.stat().st_size / 1e6:.1f} MB)")
 
 
+class QuotaReached(RuntimeError):
+    """This run's Comtrade request budget is spent, or the public API refused further calls."""
+
+
+# Budget data HTTP attempts, not logical queries. Reference files are not data queries.
+COMTRADE_LIMITS: dict = {"max_age_days": None, "calls_left": None}
+COMTRADE_PAUSE_SECONDS = 3.0
+MAX_RETRY_AFTER_SECONDS = 60.0
+
+
+def _consume_comtrade_call() -> None:
+    if COMTRADE_LIMITS["calls_left"] is not None:
+        if COMTRADE_LIMITS["calls_left"] <= 0:
+            raise QuotaReached("this run's request budget is spent")
+        COMTRADE_LIMITS["calls_left"] -= 1
+
+
+def _retry_after(response) -> float:
+    value = response.headers.get("Retry-After", "")
+    try:
+        return max(0.0, float(int(value)))
+    except (ValueError, OverflowError):
+        try:
+            until = parsedate_to_datetime(value)
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=timezone.utc)
+            return max(0.0, (until - datetime.now(timezone.utc)).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+
 def get_json(url: str, params: dict | None = None, retries: int = 6) -> dict:
+    is_trade = url == COMTRADE_URL
     delay = 2.0
     for attempt in range(retries):
+        if is_trade:
+            # Check the budget before every network attempt, including retries and split queries.
+            _consume_comtrade_call()
+            time.sleep(COMTRADE_PAUSE_SECONDS)
         try:
             r = requests.get(url, params=params, headers=UA, timeout=120)
+            if is_trade and r.status_code == 403:
+                # The public gateway uses 403 for exhausted quota. Do not hammer it with retries.
+                raise QuotaReached(f"the public API refused further calls (HTTP 403: {r.reason})")
             if r.status_code == 429 or r.status_code >= 500:
-                raise requests.HTTPError(f"HTTP {r.status_code}")
+                raise requests.HTTPError(f"HTTP {r.status_code}", response=r)
             r.raise_for_status()
             payload = r.json()
             if isinstance(payload, dict) and payload.get("error"):
@@ -133,36 +172,24 @@ def get_json(url: str, params: dict | None = None, retries: int = 6) -> dict:
                 payload["source_url"] = r.url
             return payload
         except (requests.RequestException, ValueError) as exc:
+            throttled = (is_trade and isinstance(exc, requests.HTTPError)
+                         and exc.response is not None and exc.response.status_code == 429)
+            if throttled and attempt == retries - 1:
+                raise QuotaReached("the public API kept throttling requests (HTTP 429)") from exc
             if attempt == retries - 1:
                 raise
-            log(f"    retry in {delay:.0f}s ({exc})")
-            time.sleep(delay)
+            wait = max(delay, _retry_after(exc.response)) if throttled else delay
+            if throttled and wait > MAX_RETRY_AFTER_SECONDS:
+                raise QuotaReached(f"the public API requested a {wait:.0f}s pause (HTTP 429)") from exc
+            log(f"    retry in {wait:.0f}s ({exc})")
+            time.sleep(wait)
             delay *= 2
     raise RuntimeError("unreachable")
 
 
-class QuotaReached(RuntimeError):
-    """This run's Comtrade call budget is spent, or the public API refused on quota grounds."""
-
-
-# Comtrade's public API has a call quota. A refresh can be limited to files older than `max_age_days` and to
-# `calls_left` calls; fresh files are skipped, so successive scheduled runs work through the rest of the cache.
-COMTRADE_LIMITS: dict = {"max_age_days": None, "calls_left": None}
-
-
 def comtrade_get(params: dict) -> dict:
-    """One Comtrade data call, counted against the run's budget. Raises QuotaReached instead of failing."""
-    if COMTRADE_LIMITS["calls_left"] is not None:
-        if COMTRADE_LIMITS["calls_left"] <= 0:
-            raise QuotaReached("this run's call budget is spent")
-        COMTRADE_LIMITS["calls_left"] -= 1
-    try:
-        return get_json(COMTRADE_URL, params)
-    except requests.HTTPError as exc:
-        # The API gateway answers 429 when throttling and 403 when the call-volume quota is used up.
-        if re.search(r"\b(403|429)\b", str(exc)):
-            raise QuotaReached(f"the public API refused further calls ({exc})") from exc
-        raise
+    """Fetch data under the shared per-attempt budget and pacing rules."""
+    return get_json(COMTRADE_URL, params)
 
 
 def needs_fetch(dest: Path, refresh: bool) -> bool:
@@ -355,14 +382,22 @@ def fetch_portwatch(refresh: bool) -> None:
                     "f": "json",
                 }
                 payload = get_json(PORTWATCH_URL, params)
-                feats = payload.get("features") or []
+                feats = payload.get("features") if isinstance(payload, dict) else None
+                if not isinstance(feats, list):
+                    raise ValueError("PortWatch returned no valid features list")
+                if payload.get("exceededTransferLimit") and not feats:
+                    raise ValueError("PortWatch pagination stopped before the advertised end")
                 records.extend(f["attributes"] for f in feats)
-                if not payload.get("exceededTransferLimit") or not feats:
+                if not payload.get("exceededTransferLimit"):
                     break
                 offset += len(feats)
                 time.sleep(0.4)
         log(f"  {year}: {len(records)} records so far")
-    dest.write_text(json.dumps(records))
+    if not records:
+        raise ValueError("PortWatch returned no records; refusing to replace the cache")
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    tmp.write_text(json.dumps(records))
+    tmp.replace(dest)
     log(f"  saved {len(records)} records")
 
 
@@ -372,32 +407,37 @@ def main() -> int:
     ap.add_argument("--only", choices=["static", "comtrade", "mirror", "lng", "rare-earths", "portwatch"], help="fetch a single source")
     ap.add_argument("--max-age", type=float, metavar="DAYS",
                     help="with --refresh: re-fetch only Comtrade files retrieved more than DAYS ago")
-    ap.add_argument("--budget", type=int, metavar="CALLS", help="at most CALLS Comtrade data calls in this run")
+    ap.add_argument("--budget", type=int, metavar="CALLS", help="at most CALLS Comtrade data HTTP attempts in this run")
     args = ap.parse_args()
+    if args.budget is not None and args.budget < 0:
+        ap.error("--budget must be non-negative")
     COMTRADE_LIMITS.update(max_age_days=args.max_age, calls_left=args.budget)
     CACHE.mkdir(parents=True, exist_ok=True)
     if args.only in (None, "static"):
         fetch_static(args.refresh)
     if args.only in (None, "portwatch"):
         fetch_portwatch(args.refresh)
+    from pipeline.sources.rare_earths import fetch as fetch_rare_earths
+    groups = [("comtrade", fetch_comtrade), ("mirror", fetch_comtrade_mirror),
+              ("lng", fetch_comtrade_lng), ("rare-earths", fetch_rare_earths)]
+    if args.only is None and args.refresh and args.max_age is not None:
+        # Rotate priority weekly, so a recurring quota limit cannot always starve the same source group.
+        start = (datetime.now(timezone.utc).date().toordinal() // 7) % len(groups)
+        groups = groups[start:] + groups[:start]
     try:
-        if args.only in (None, "comtrade"):
-            fetch_comtrade(args.refresh)
-        if args.only in (None, "mirror"):
-            fetch_comtrade_mirror(args.refresh)
-        if args.only in (None, "lng"):
-            fetch_comtrade_lng(args.refresh)
-        if args.only in (None, "rare-earths"):
-            from pipeline.sources.rare_earths import fetch
-            fetch(args.refresh)
+        for name, fetch in groups:
+            if args.only in (None, name):
+                fetch(args.refresh)
     except QuotaReached as exc:
         # Every file is written only after a successful call, so the cache stays complete, just partly older.
         log(f"Stopped Comtrade updates: {exc}. Files not reached keep their earlier retrieval.")
     if args.budget is not None:
-        log(f"Comtrade calls used: {args.budget - COMTRADE_LIMITS['calls_left']} of {args.budget}")
+        log(f"Comtrade data HTTP attempts used: {args.budget - COMTRADE_LIMITS['calls_left']} of {args.budget}")
     log("Done.")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Use the canonical module so rare_earths.fetch imports the same budget and QuotaReached class.
+    from pipeline.fetch_sources import main as run
+    sys.exit(run())
