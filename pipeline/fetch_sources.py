@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import random
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -76,7 +77,13 @@ PORTWATCH_URL = (
     "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/ArcGIS/rest/services/"
     "Daily_Chokepoints_Data/FeatureServer/0/query"
 )
-PORTWATCH_START_YEAR = 2019
+PORTWATCH_START_YEAR = 2023  # the build and the charts start here
+PORTWATCH_FIELDS = "date,portid,n_tanker,n_total,capacity_tanker"
+PORTWATCH_PAGE = 10000  # the service's own maximum, so a half-year fits in one request
+# The service's per-minute quota is shared by all of its users. When it is spent, every answer is an error 429 asking
+# for a 60 second pause, so wait that out, for up to this long in total per run.
+PORTWATCH_BUSY_PAUSE = 60.0
+PORTWATCH_PATIENCE_SECONDS = 20 * 60.0
 
 
 def log(msg: str) -> None:
@@ -119,6 +126,10 @@ def fetch_static(refresh: bool = False) -> None:
 
 class QuotaReached(RuntimeError):
     """This run's Comtrade request budget is spent, or the public API refused further calls."""
+
+
+class SourceBusy(RuntimeError):
+    """The source answered that its shared quota is spent for now (ArcGIS sends this as error 429 inside an HTTP 200)."""
 
 
 # Budget data HTTP attempts, not logical queries. Reference files are not data queries.
@@ -166,6 +177,8 @@ def get_json(url: str, params: dict | None = None, retries: int = 6) -> dict:
             r.raise_for_status()
             payload = r.json()
             if isinstance(payload, dict) and payload.get("error"):
+                if isinstance(payload["error"], dict) and payload["error"].get("code") == 429:
+                    raise SourceBusy(f"Source is over its shared quota: {payload['error']}")
                 raise ValueError(f"Source returned an error: {payload['error']}")
             if isinstance(payload, dict) and "comtradeapi.un.org" in url:
                 payload["retrieved_at"] = datetime.now(timezone.utc).isoformat()
@@ -362,6 +375,21 @@ def fetch_comtrade_lng(refresh: bool) -> None:
                 break
 
 
+def portwatch_get(params: dict, patience: dict) -> dict:
+    """One PortWatch query, waiting out the service's shared quota while `patience["left"]` seconds remain."""
+    while True:
+        try:
+            return get_json(PORTWATCH_URL, params)
+        except SourceBusy as exc:
+            # A little randomness, so retries do not keep landing on the same busy moment of each minute.
+            wait = PORTWATCH_BUSY_PAUSE + random.uniform(1, 15)
+            if patience["left"] < wait:
+                raise RuntimeError("PortWatch stayed over its shared quota for the whole waiting time") from exc
+            patience["left"] -= wait
+            log(f"    PortWatch is busy, trying again in {wait:.0f}s ({patience['left'] / 60:.0f} min of waiting left)")
+            time.sleep(wait)
+
+
 def fetch_portwatch(refresh: bool) -> None:
     log("IMF PortWatch daily chokepoint transits")
     dest = CACHE / "portwatch_chokepoints_daily.json"
@@ -369,19 +397,20 @@ def fetch_portwatch(refresh: bool) -> None:
         log("  ok   cached")
         return
     records: list[dict] = []
+    patience = {"left": PORTWATCH_PATIENCE_SECONDS}
     for year in range(PORTWATCH_START_YEAR, time.gmtime().tm_year + 1):
         for half in ((f"{year}-01-01", f"{year}-07-01"), (f"{year}-07-01", f"{year + 1}-01-01")):
             offset = 0
             while True:
                 params = {
                     "where": f"date >= timestamp '{half[0]} 00:00:00' AND date < timestamp '{half[1]} 00:00:00'",
-                    "outFields": "*",
+                    "outFields": PORTWATCH_FIELDS,
                     "orderByFields": "date,portid",
                     "resultOffset": offset,
-                    "resultRecordCount": 2000,
+                    "resultRecordCount": PORTWATCH_PAGE,
                     "f": "json",
                 }
-                payload = get_json(PORTWATCH_URL, params)
+                payload = portwatch_get(params, patience)
                 feats = payload.get("features") if isinstance(payload, dict) else None
                 if not isinstance(feats, list):
                     raise ValueError("PortWatch returned no valid features list")

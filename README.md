@@ -42,7 +42,7 @@ The hosted site has no server, so its trade explorer shows the saved records fro
 | Layer | Source | Vintage |
 |---|---|---|
 | Country balances (oil, gas, coal, energy, power, CO₂) | [Energy Institute — Statistical Review of World Energy 2026](https://www.energyinst.org/statistical-review) | 2025 data, published 30 Jun 2026 |
-| Countries EI groups together, population, GDP | [U.S. EIA International Energy Statistics](https://www.eia.gov/international/data/world) | mostly 2024 (oil 2025); monthly production to May 2026 |
+| Countries EI groups together, population (Our World in Data where EIA has none) | [U.S. EIA International Energy Statistics](https://www.eia.gov/international/data/world) | mostly 2024 (oil 2025); monthly production to May 2026 |
 | Electricity mix | [Ember via Our World in Data](https://ourworldindata.org/energy) | to 2025 (2024 for most smaller countries) |
 | Crude, product and coal trade | [UN Comtrade](https://comtradeplus.un.org/) (HS 2709, 2710, 2701) | 2025, or 2024 where 2025 isn't reported yet |
 | Rare earth metals and compounds | [UN Comtrade](https://comtradeplus.un.org/) (HS 280530, 284610, 284690) | 2025, with 2024 fallback; each flow shows its year |

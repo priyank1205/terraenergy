@@ -1,8 +1,8 @@
 """
 U.S. EIA International Energy Statistics (bulk INTL.zip).
 
-Used for (1) countries the Energy Institute does not list individually, (2) population and
-GDP, and (3) *monthly* liquids production through mid-2026 — the only open, country-level
+Used for (1) countries the Energy Institute does not list individually, (2) population
+where it is published, and (3) *monthly* liquids production through mid-2026 — the only open, country-level
 series that already shows the 2026 Gulf supply shock.
 """
 
@@ -29,7 +29,6 @@ ANNUAL = {
     ("4008", "8", "MMTCD"): ("co2_mt", 1.0),
     ("2", "12", "BKWH"): ("elec_twh", 1.0),
     ("4702", "33", "THP"): ("population", 1e3),
-    ("4701", "34", "BDOLPPP"): ("gdp_ppp_busd", 1.0),
 }
 MONTHLY = {("57", "1", "TBPD"): "crude_prod_kbd", ("53", "1", "TBPD"): "liquids_prod_kbd"}
 MONTHLY_FROM = "202301"

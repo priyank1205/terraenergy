@@ -288,6 +288,25 @@ class RollingRefresh(unittest.TestCase):
             self.assertEqual(exit_code.exception.code, 0)
             main.assert_called_once_with()
 
+    def test_portwatch_waits_out_the_shared_quota_then_gives_up(self):
+        from unittest import mock
+        F = self.F
+        busy = self.response(200)
+        busy._content = b'{"error": {"code": 429, "message": "Unable to perform query. Too many requests."}}'
+        good = self.response(200)
+        good._content = b'{"features": []}'
+        with mock.patch.object(F.time, "sleep") as sleep, mock.patch.object(
+                F.requests, "get", side_effect=[busy, busy, good]):
+            patience = {"left": 600.0}
+            self.assertEqual(F.portwatch_get({}, patience), {"features": []})
+            self.assertEqual(sleep.call_count, 2)
+            self.assertTrue(all(call.args[0] >= 60 for call in sleep.call_args_list))
+            self.assertLess(patience["left"], 480.0)
+        with mock.patch.object(F.time, "sleep"), mock.patch.object(F.requests, "get", return_value=busy) as get:
+            with self.assertRaisesRegex(RuntimeError, "shared quota"):
+                F.portwatch_get({}, {"left": 200.0})
+            self.assertLessEqual(get.call_count, 4)
+
     def test_malformed_portwatch_response_preserves_cache(self):
         import tempfile
         from unittest import mock

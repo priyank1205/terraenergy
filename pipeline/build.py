@@ -167,7 +167,7 @@ METRICS = {
 }
 # Raw series kept for charts but not offered as map layers.
 AUX = ["hormuz_oil_cons_share", "hormuz_lng_cons_share", "oil_cons_ej", "gas_cons_ej", "nuclear_ej", "hydro_ej", "renew_ej", "coal_prod_ej", "population",
-       "gdp_ppp_busd", "nuclear_twh", "hydro_twh", "solar_twh", "wind_twh", "other_ren_twh", "lng_imp_bcm",
+       "nuclear_twh", "hydro_twh", "solar_twh", "wind_twh", "other_ren_twh", "lng_imp_bcm",
        "lng_exp_bcm", "refining_thru_kbd"]
 ELEC_MIX = ["coal", "gas", "oil", "nuclear", "hydro", "solar", "wind", "bioenergy", "other_renewables"]
 
@@ -199,9 +199,8 @@ def build_balances(ei, eia, owid, isos):
         for metric, out in (("solar_cap_mw", "solar_cap_gw"), ("wind_cap_mw", "wind_cap_gw")):
             if iso in ei.countries.get(metric, {}):
                 take(out, iso, {y: v / 1000 for y, v in ei.countries[metric][iso].items()}, "EI")
-        for metric in ("population", "gdp_ppp_busd"):
-            if iso in ea.get(metric, {}):
-                take(metric, iso, ea[metric][iso], "EIA")
+        if iso in ea.get("population", {}):
+            take("population", iso, ea["population"][iso], "EIA")
         if iso not in hist["population"] and iso in owid["population"]:
             take("population", iso, owid["population"][iso], "OWID")
         # Electricity mix (Ember via OWID)
