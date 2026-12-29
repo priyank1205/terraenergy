@@ -1,5 +1,5 @@
 import { COMMODITY_META, countryName } from "../data.js";
-import { escapeHtml } from "../format.js";
+import { escapeHtml, plainDashes } from "../format.js";
 import { liveTradeAvailable, loadLatestTrade, loadSavedTrade, periodLabel, productRows, tradeCsv } from "../trade.js";
 import { el, icon, section } from "./dom.js";
 
@@ -111,7 +111,7 @@ export function openTradeExplorer(app, state) {
         el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Product / HS code"),
           el("th", { scope: "col" }, `${countryName(db, from)} reports exports`), el("th", { scope: "col" }, `${countryName(db, to)} reports imports`))),
         el("tbody", {}, ...rows.map((r) => el("tr", {},
-          el("th", { scope: "row" }, el("span", { class: "trade-product" }, r.product), el("span", { class: "trade-hs" }, `HS ${r.hs}`),
+          el("th", { scope: "row" }, el("span", { class: "trade-product" }, plainDashes(r.product)), el("span", { class: "trade-hs" }, `HS ${r.hs}`),
             el("span", { class: "trade-category" }, categoryLabel(r.category))),
           el("td", {}, declaration(r.exports)), el("td", {}, declaration(r.imports))))));
       results.append(section(escapeHtml(title), `${rows.length} product groups`, rows.length ? el("div", { class: "trade-table-scroll" }, table)

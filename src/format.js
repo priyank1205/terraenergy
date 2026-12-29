@@ -98,3 +98,14 @@ export function daysBetween(aIso, bIso) {
 export function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
+
+/**
+ * Swap the em and en dashes in the data's names and notes for plain punctuation. Done on load, not in the
+ * pipeline, because flow_ids.json keys (and so shared links) contain the original names. Pure, tested.
+ */
+export const plainDashes = (text) => text
+  .replace(/\b(20)(\d\d)–(\d\d)\b/g, "$1$2 to $1$3")
+  .replace(/(\d)–(\d)/g, "$1 to $2")
+  .replace(/ — (?=[A-Z])/g, ": ")
+  .replace(/ [—–] /g, ", ")
+  .replace(/–/g, "-");

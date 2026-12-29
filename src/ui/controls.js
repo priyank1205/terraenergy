@@ -13,7 +13,7 @@ const GROUP_LABEL = { security: "Energy security", supply: "Supply", demand: "De
 // ------------------------------------------------------------------------------------ rail
 export function renderRail(root, app) {
   const { state, db } = app;
-  root.replaceChildren(el("button", { class: "icon-btn rail-hide", "aria-label": "Hide map controls", title: "Hide controls — wider map",
+  root.replaceChildren(el("button", { class: "icon-btn rail-hide", "aria-label": "Hide map controls", title: "Hide controls for a wider map",
     html: icon("collapse"), onclick: () => app.setRailOpen(false) }));
   const P = palette();
   if (state.lens === "flows") {
@@ -78,7 +78,7 @@ export function renderRail(root, app) {
       year.textContent = range.value;
       app.setYear(Number(range.value));
     });
-    const play = el("button", { class: "icon-btn", "aria-label": "Play 2000–2025", title: "Play 2000–2025", disabled: derived, html: icon(app.playing ? "pause" : "play") });
+    const play = el("button", { class: "icon-btn", "aria-label": "Play 2000 to 2025", title: "Play 2000 to 2025", disabled: derived, html: icon(app.playing ? "pause" : "play") });
     play.addEventListener("click", () => app.togglePlay());
     const quick = el("div", { class: "chips" });
     for (const [k, label] of [["hormuz_oil_share", "Hormuz exposure"], ["oil_import_dep", "Oil import dependence"],
@@ -370,7 +370,7 @@ export function openAbout(app) {
   const body = el("div", { class: "modal-body", html: `
     <p>TerraEnergy maps who produces, consumes and trades the world's oil, gas and coal, alongside rare earth trade, using 2025 data with 2024 fallback,
     and puts it next to live shipping data for the 2026 Middle East supply crisis. Data built ${escapeHtml(db.meta.generated)}; curated context as of ${dateLabel(db.asOf)}.</p>
-    <p><b>Freshness:</b> ${db.meta.trade_retrieval_range ? `dated customs snapshots retrieved ${dateLabel(db.meta.trade_retrieval_range[0].slice(0, 10))}–${dateLabel(db.meta.trade_retrieval_range[1].slice(0, 10))}.` : "Retrieval dates for older cached customs files were not recorded."} ${db.meta.trade_undated_source_files ? `${db.meta.trade_undated_source_files} older source files have no recorded retrieval timestamp.` : ""} A rebuild date is not a reporting period. The country-trade explorer checks the latest published annual or monthly dataset separately for each reporter and shows release dates, retrieval times and estimation flags. Live checks require the local server; saved reports remain usable offline.</p>
+    <p><b>Freshness:</b> ${db.meta.trade_retrieval_range ? `dated customs snapshots retrieved ${dateLabel(db.meta.trade_retrieval_range[0].slice(0, 10))} to ${dateLabel(db.meta.trade_retrieval_range[1].slice(0, 10))}.` : "Retrieval dates for older cached customs files were not recorded."} ${db.meta.trade_undated_source_files ? `${db.meta.trade_undated_source_files} older source files have no recorded retrieval timestamp.` : ""} A rebuild date is not a reporting period. The country-trade explorer checks the latest published annual or monthly dataset separately for each reporter and shows release dates, retrieval times and estimation flags. Live checks require the local server; saved reports remain usable offline.</p>
     <h3>Sources</h3><table class="src-table">${rows}</table>
     <h3>How the numbers are built</h3>
     <ul>
@@ -379,7 +379,7 @@ export function openAbout(app) {
       <li><b>Crude, oil-product and coal trade</b> comes from importers' customs declarations in UN Comtrade (HS 2709, 2710, 2701) for 2025, or 2024 where 2025 is not yet reported. For countries that do not report (Taiwan, Vietnam, UAE, Bangladesh and others), partners' export declarations are used after implausible rows are removed. Tonnes are converted to barrels using each exporter's typical crude density (API gravity).</li>
       <li><b>Gas trade</b> uses the Energy Institute's 2025 LNG and pipeline matrices, which reconcile to world totals (578.5 bcm LNG, 567.6 bcm pipeline). Where EI reports regional aggregates, they are split across countries using UN Comtrade partner shares or physical pipeline landing points.</li>
       <li><b>Rare earth trade</b> uses UN Comtrade HS 280530 (metals, including scandium and yttrium), 284610 (cerium compounds) and 284690 (other compounds). Values are tonnes of traded product, not contained rare earth oxide; ores and finished magnets are excluded. Importer declarations take precedence, with partner exports used for unreported product groups. Missing weights are omitted, never inferred from prices. Links below one tonne are omitted. Coverage is a sample of reporting economies, not a complete world total. Customs records do not say how goods moved, so these routes are modelled like other trade: container shipping between main ports, or rail and road between neighbours with open borders. Some high-value lots travel by air. Rare earths are excluded from the energy-equivalent “All energy” view.</li>
-      <li><b>Routes</b> follow a hand-built network of about 450 sea-lane waypoints, checked against coastlines. Each seaborne flow takes the shortest path between the exporter's and importer's main terminals. It reflects 2024–25 behaviour: Western-linked shipping avoided the Red Sea, VLCCs and most LNG carriers avoided Panama, and cargoes are split across Saudi, Emirati and Russian terminals by destination. Routed volumes reproduce EIA's Suez and Bab el-Mandeb figures and about 80% of its Hormuz and Malacca totals. The rest is trade missing from customs data, such as unreported Iranian exports.</li>
+      <li><b>Routes</b> follow a hand-built network of about 450 sea-lane waypoints, checked against coastlines. Each seaborne flow takes the shortest path between the exporter's and importer's main terminals. It reflects 2024 to 2025 behaviour: Western-linked shipping avoided the Red Sea, VLCCs and most LNG carriers avoided Panama, and cargoes are split across Saudi, Emirati and Russian terminals by destination. Routed volumes reproduce EIA's Suez and Bab el-Mandeb figures and about 80% of its Hormuz and Malacca totals. The rest is trade missing from customs data, such as unreported Iranian exports.</li>
       <li><b>Hormuz exposure</b> is the share of a net importer's 2025 routed oil (or LNG) imports that passed through the strait.</li>
       <li><b>Chokepoint traffic</b> is IMF PortWatch's daily count of vessels transiting, derived from satellite AIS. Pre-crisis volumes are EIA estimates.</li>
     </ul>
@@ -389,13 +389,13 @@ export function openAbout(app) {
       <li>China declares a large volume of crude as Malaysian. Tanker-tracking firms attribute most of it to Iran, so that flow is routed from Kharg Island and flagged.</li>
       <li>Taiwan's crude import sources are incomplete: Saudi Arabia records exports to “Other Asia, nes” that cannot be allocated.</li>
       <li>Crude declared as coming from economies that produce none (for example Switzerland, Panama, Togo or Liberia) is left off the map, because the declared partner is a trading company's home country, a ship registry or a storage hub and the true origin is unknown. About 0.15 mb/d worldwide; each importer's profile states how much was excluded.</li>
-      <li>Russian exports are seen only through importers' declarations. Russia–Belarus crude uses EI's inter-regional estimate.</li>
-      <li>Transport modes are modelled, because customs records do not state them. Neighbours trade overland only across borders that carry freight; closed or impassable borders (China–India, India–Pakistan, Armenia–Azerbaijan) and neighbours that trade mainly by tanker are routed by sea. Landlocked countries ship through their usual gateway port. Crude is shown as a pipeline only where a cross-border pipeline exists.</li>
+      <li>Russian exports are seen only through importers' declarations. Russia-Belarus crude uses EI's inter-regional estimate.</li>
+      <li>Transport modes are modelled, because customs records do not state them. Neighbours trade overland only across borders that carry freight; closed or impassable borders (China-India, India-Pakistan, Armenia-Azerbaijan) and neighbours that trade mainly by tanker are routed by sea. Landlocked countries ship through their usual gateway port. Crude is shown as a pipeline only where a cross-border pipeline exists.</li>
       <li>Pipeline routes, border crossings and terminal assignments are schematic, for orientation only.</li>
       <li>The 2026 situation layer is a dated editorial snapshot (${dateLabel(db.asOf)}), not a live news feed. <code>npm run data:refresh</code> updates the official source datasets; it does not update curated news or market quotes.</li>
     </ul>
     <h3>Keyboard</h3>
-    <p><span class="kbd">⌘K</span> or <span class="kbd">/</span> search · <span class="kbd">1</span>–<span class="kbd">3</span> switch view · <span class="kbd">G</span> globe · <span class="kbd">T</span> theme · <span class="kbd">Esc</span> close</p>` });
+    <p><span class="kbd">⌘K</span> or <span class="kbd">/</span> search · <span class="kbd">1</span> to <span class="kbd">3</span> switch view · <span class="kbd">G</span> globe · <span class="kbd">T</span> theme · <span class="kbd">Esc</span> close</p>` });
   const modal = el("div", { class: "modal glass" },
     el("div", { class: "modal-head" }, el("h2", {}, "Sources & methods"),
       el("button", { class: "icon-btn", "aria-label": "Close", html: icon("x"), onclick: () => close() })), body);

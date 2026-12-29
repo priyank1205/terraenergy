@@ -2,7 +2,7 @@
 // so they can be unit-tested without a browser.
 
 import { COMMODITIES, ENERGY_COMMODITIES } from "./store.js";
-import { toEJ } from "./format.js";
+import { plainDashes, toEJ } from "./format.js";
 
 export const COMMODITY_META = {
   crude: { label: "Crude oil", short: "Crude", unit: "kb/d", group: "oil" },
@@ -17,7 +17,7 @@ export const COMMODITY_META = {
 async function getJSON(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return res.json();
+  return JSON.parse(plainDashes(await res.text()));
 }
 
 export async function loadCore(base = "public/data/") {

@@ -54,7 +54,7 @@ export class Panel {
   }
 
   hideBtn() {
-    return el("button", { class: "icon-btn", "aria-label": "Hide panel", title: "Hide panel — full-width map", html: icon("collapse"),
+    return el("button", { class: "icon-btn", "aria-label": "Hide panel", title: "Hide panel for a full-width map", html: icon("collapse"),
       onclick: () => this.app.store.set({ panelOpen: false }) });
   }
 
@@ -134,13 +134,13 @@ export class Panel {
     const brent25 = db.context.prices_annual.brent?.["2025"];
     const card = el("div", { class: "callout alert" },
       el("div", { class: "callout-title", html: `<span class="badge closed"><span class="dot"></span>Closed</span> Strait of Hormuz` }),
-      el("p", { html: `Effectively shut to commercial shipping since <b>2 March 2026</b>, after US–Israeli strikes on Iran.
+      el("p", { html: `Effectively shut to commercial shipping since <b>2 March 2026</b>, after US-Israeli strikes on Iran.
         About a fifth of the world's oil and LNG passed through it in 2025.` }),
       el("div", { style: "margin-top:8px" },
         statLine("Tanker transits, last 7 days", `${num(stats.last7, 1)}/day <span class="dim">vs ${num(stats.avg2025, 0)} in 2025</span>`),
         statLine(`Gulf crude output, Feb → ${monthName(last)} 2026`, `<span class="delta-down">−${oil(drop)}</span>`),
         statLine(`Brent, ${dateLabel(brent.date, { day: "numeric", month: "short" })}`, `$${num(brent.value, 2)} <span class="dim">vs $${num(brent25, 2)} avg 2025</span>`),
-        statLine("Qatar LNG cargoes, Mar–Aug 2026", `18 <span class="dim">vs 509 a year earlier</span>`)),
+        statLine("Qatar LNG cargoes, Mar to Aug 2026", `18 <span class="dim">vs 509 a year earlier</span>`)),
       el("div", { style: "display:flex;gap:6px;margin-top:10px;flex-wrap:wrap" },
         el("button", { class: "btn small", html: `${icon("choke")} Hormuz briefing`, onclick: () => this.app.select({ type: "chokepoint", id: "hormuz" }, { lens: "chokepoints" }) }),
         el("button", { class: "btn small", html: "Who is most exposed?", onclick: () => this.app.store.set({ lens: "balances", metric: "hormuz_oil_share", selected: null }) })));
@@ -277,7 +277,7 @@ export class Panel {
       }
     };
     draw(limit);
-    return section("Timeline", "2025–26", wrap);
+    return section("Timeline", "2025 to 2026", wrap);
   }
 
   // ------------------------------------------------------------------ country
@@ -473,7 +473,7 @@ export class Panel {
   }
 
   countryTrends(iso) {
-    const wrap = el("div", { html: `<div class="note">Loading 2000–2025 history…</div>` });
+    const wrap = el("div", { html: `<div class="note">Loading 2000 to 2025 history…</div>` });
     this.app.ensureHistory().then((history) => {
       if (!history) return;
       const P = palette();
@@ -509,7 +509,7 @@ export class Panel {
       }
       wrap.replaceChildren(...(charts.length ? charts : [el("p", { class: "note" }, "No history available.")]));
     });
-    return section("Trends", "2000–2025", wrap);
+    return section("Trends", "2000 to 2025", wrap);
   }
 
   countrySources(iso) {

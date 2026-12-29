@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bcmToBcfd, compact, dateLabel, daysBetween, escapeHtml, fmt, int, num, oil, pct, signed, toEJ } from "../src/format.js";
+import { bcmToBcfd, compact, dateLabel, daysBetween, escapeHtml, fmt, int, num, oil, pct, plainDashes, signed, toEJ } from "../src/format.js";
 
 test("num picks decimals by magnitude", () => {
   assert.equal(num(1234.5), "1,235");
@@ -64,4 +64,12 @@ test("dates and escaping", () => {
   assert.equal(dateLabel("2026-03-02"), "2 Mar 2026");
   assert.equal(daysBetween("2026-02-28", "2026-09-20"), 204);
   assert.equal(escapeHtml(`<a href="x">&'`), "&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
+});
+
+test("plainDashes rewrites ranges, titles, asides and route names", () => {
+  assert.equal(plainDashes("the 2023–24 drought"), "the 2023 to 2024 drought");
+  assert.equal(plainDashes("0–8 transits on 14–15 July, 2026–2028"), "0 to 8 transits on 14 to 15 July, 2026 to 2028");
+  assert.equal(plainDashes("Energy Institute — Statistical Review"), "Energy Institute: Statistical Review");
+  assert.equal(plainDashes("Coal — aggregate category"), "Coal, aggregate category");
+  assert.equal(plainDashes("Kirkuk–Ceyhan pipeline"), "Kirkuk-Ceyhan pipeline");
 });
